@@ -14,13 +14,26 @@ A lightweight, privacy-focused **Intermittent Fasting & Water Tracker** web app.
 
 * **Smart Fasting Timer** – Count Up or Count Down with real-time progress & hour markers
 * **Preset Protocols** – 12:12, 14:10, 16:8, 18:6, 20:4, 23:1 (OMAD) + fully customizable **FLEX** hours
-* **Water Intake Tracker** – Set daily targets, quick-add buttons, auto-resets at midnight
+* **Water Intake Tracker** – Set daily targets, quick-add buttons, auto-resets at midnight (even if the page stays open)
 * **Collapsible History & Stats** – Editable notes, weekly analytics (total fasts, avg duration, completion rate), and **CSV export**
 * **Dual Notifications** – In-app toasts (work without browser permissions) + optional native system alerts
 * **Audio & Haptic Feedback** – Milestone chimes & mobile vibration
 * **Dark/Light Mode** – System-aware with manual toggle & persistent preference
-* **Fully Installable PWA** – Add to home screen, works offline, background service worker
+* **Installable PWA** – Add to home screen with a proper app manifest (all icon sizes)
 * **100% Private** – All data stored locally. No accounts, no tracking, no external servers
+
+## Recent Fixes & Improvements
+
+* **No more duplicate "Fast Started" alerts** – The start notification now fires exactly once
+* **Fixed CSV export** – The date column is properly quoted, so exported files open cleanly in Excel/Sheets
+* **Safer notes handling** – Notes are HTML-escaped, so quotes & special characters can't break the history view
+* **Reliable completion on reload** – A finished fast correctly shows the "Complete" status and is logged to history exactly once
+* **Live FLEX hours** – Changing custom hours updates the goal and markers instantly, even mid-fast
+* **Water tracker reset** – Resets at midnight even when the page is left open (checked every minute)
+* **Proper PWA manifest** – Real `manifest.json` with all icon sizes (64/128/256/512) instead of a runtime workaround
+* **Smoother toasts** – Fade-out animation added
+* **No theme flash** – Dark mode is applied before first paint
+* **Defensive storage** – Corrupted `localStorage` data no longer crashes the app
 
 ## How to Use
 
@@ -43,7 +56,7 @@ A lightweight, privacy-focused **Intermittent Fasting & Water Tracker** web app.
 ## Tech Stack
 
 * **HTML5** / **CSS3** (Variables, Flexbox/Grid, Smooth Transitions)
-* **Vanilla JavaScript** (ES6+, Web Audio API, Vibration API, Service Workers)
+* **Vanilla JavaScript** (ES6+, Web Audio API, Vibration API)
 * **LocalStorage** for persistent state & preferences
 * **Zero Dependencies** – No frameworks, no build steps, no external APIs
 
