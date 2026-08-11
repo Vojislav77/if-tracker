@@ -30,6 +30,16 @@
       window._appIconPng = png;
     })();
   </script>
+  <script>
+    // Apply theme before first paint to avoid flash
+    (function() {
+      try {
+        var t = localStorage.getItem('theme');
+        var dark = t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+      } catch(e) {}
+    })();
+  </script>
   <link rel="manifest" href="manifest.json">
   <style>
     :root {
@@ -39,7 +49,7 @@
       --surface-hover: #e2e8f0; --toggle-bg: #e5e7eb; --scrollbar: #cbd5e1;
       --water: #0ea5e9; --water-light: #7dd3fc;
     }
-    body.dark {
+    html.dark {
       --bg: #0f172a; --card: #1e293b; --primary: #60a5fa; --primary-light: #38bdf8;
       --success: #34d399; --danger: #f87171; --text: #f1f5f9; --muted: #94a3b8;
       --border: #334155; --shadow: 0 4px 12px rgba(0,0,0,0.5); --surface: #334155;
@@ -102,7 +112,7 @@
 
     /* Toast */
     .toast-container { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 2000; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 360px; pointer-events: none; }
-    .toast { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; box-shadow: var(--shadow); pointer-events: auto; display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease; }
+    .toast { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; box-shadow: var(--shadow); pointer-events: auto; display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease; transition: opacity 0.3s ease; }
     @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
     .toast-icon { font-size: 1.2rem; }
     .toast-content { flex: 1; }
@@ -267,10 +277,10 @@
     // State
     let isFasting = false, startTime = null, goalHours = 16, countMode = 'up', timerId = null;
     let goalReached = false, fastLoggedToHistory = false;
-    let historyData = JSON.parse(localStorage.getItem('ifHistory') || '[]');
-    let notifFlags = JSON.parse(localStorage.getItem('notifFlags') || '{"start":false,"middle":false,"oneHour":false,"complete":false}');
-    let waterData = JSON.parse(localStorage.getItem('waterData') || '{"target":2,"current":0,"date":null}');
-    const today = new Date().toDateString();
+    const safeParse = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v === null ? fallback : v; } catch(e) { return fallback; } };
+    let historyData = safeParse('ifHistory', []);
+    let notifFlags = safeParse('notifFlags', {start:false,middle:false,oneHour:false,complete:false});
+    let waterData = safeParse('waterData', {target:2,current:0,date:null});
 
     // --- AUDIO & NOTIFICATIONS ---
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -303,9 +313,9 @@
     };
 
     // --- THEME ---
-    const applyTheme = (d) => { document.body.classList.toggle('dark', d); themeToggle.textContent = d ? '☀️' : '🌙'; localStorage.setItem('theme', d ? 'dark' : 'light'); };
+    const applyTheme = (d) => { document.documentElement.classList.toggle('dark', d); themeToggle.textContent = d ? '☀️' : '🌙'; localStorage.setItem('theme', d ? 'dark' : 'light'); };
     applyTheme(localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches));
-    themeToggle.addEventListener('click', () => applyTheme(!document.body.classList.contains('dark')));
+    themeToggle.addEventListener('click', () => applyTheme(!document.documentElement.classList.contains('dark')));
 
     // --- COLLAPSIBLE SECTIONS ---
     const toggleSection = (header, content, key) => {
@@ -330,7 +340,7 @@
     }));
 
     // --- WATER ---
-    const checkNewDay = () => { if(waterData.date!==today) { waterData={target:waterData.target, current:0, date:today}; saveWaterData(); } };
+    const checkNewDay = () => { const cur = new Date().toDateString(); if(waterData.date!==cur) { waterData={target:waterData.target, current:0, date:cur}; saveWaterData(); } };
     const saveWaterData = () => { localStorage.setItem('waterData', JSON.stringify(waterData)); updateWaterDisplay(); };
     const updateWaterDisplay = () => { 
       waterCurrentEl.textContent=`${waterData.current.toFixed(1)} L`; 
@@ -353,11 +363,12 @@
       const hrs=week.reduce((s,h)=>s+(h.endTime-h.startTime)/3600000,0), d=week.filter(h=>h.status==='completed').length;
       weeklyStatsEl.innerHTML=`<div class="stat-card"><div class="stat-val">${t}</div><div class="stat-lbl">Fasts</div></div><div class="stat-card"><div class="stat-val">${hrs.toFixed(1)}h</div><div class="stat-lbl">Total</div></div><div class="stat-card"><div class="stat-val">${t?(hrs/t).toFixed(1):0}h</div><div class="stat-lbl">Avg</div></div><div class="stat-card"><div class="stat-val">${t?Math.round((d/t)*100):0}%</div><div class="stat-lbl">Done</div></div>`;
     };
+    const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const renderHistory = () => {
       historyList.innerHTML=''; emptyHistory.style.display=historyData.length?'none':'block';
       historyData.forEach(e => { 
         const c=e.status==='completed', card=document.createElement('div'); card.className='h-card';
-        card.innerHTML=`<div><div class="h-meta">${new Date(e.startTime).toLocaleString()}</div><div class="h-det">${Math.floor((e.endTime-e.startTime)/3600000)}h ${Math.floor(((e.endTime-e.startTime)%3600000)/60000)}m <span class="badge ${c?'done':'end'}">${c?'DONE':'END'}</span></div><input class="notes-inp" value="${e.notes||''}" placeholder="Notes..."></div><button class="del-btn">🗑️</button>`;
+        card.innerHTML=`<div><div class="h-meta">${new Date(e.startTime).toLocaleString()}</div><div class="h-det">${Math.floor((e.endTime-e.startTime)/3600000)}h ${Math.floor(((e.endTime-e.startTime)%3600000)/60000)}m <span class="badge ${c?'done':'end'}">${c?'DONE':'END'}</span></div><input class="notes-inp" value="${escapeHtml(e.notes)}" placeholder="Notes..."></div><button class="del-btn">🗑️</button>`;
         card.querySelector('.notes-inp').addEventListener('blur', function(){ const i=historyData.findIndex(h=>h.id===e.id); if(i!==-1){historyData[i].notes=this.value; saveHistory();} });
         card.querySelector('.del-btn').addEventListener('click', ()=>{ if(confirm('Delete?')){historyData=historyData.filter(h=>h.id!==e.id); saveHistory(); renderHistory(); renderWeeklyStats();} });
         historyList.appendChild(card); 
@@ -365,7 +376,7 @@
     };
     const exportToCSV = () => {
       if(!historyData.length) return alert('No history.');
-      const r=historyData.map(h=>[new Date(h.startTime).toLocaleString(), h.targetHours, Math.floor((h.endTime-h.startTime)/3600000)+'h', h.status, `"${(h.notes||'').replace(/"/g,'""')}"`].join(','));
+      const r=historyData.map(h=>[`"${new Date(h.startTime).toLocaleString()}"`, h.targetHours, Math.floor((h.endTime-h.startTime)/3600000)+'h', h.status, `"${(h.notes||'').replace(/"/g,'""')}"`].join(','));
       const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['Date,Target,Duration,Status,Notes\n'+r.join('\n')],{type:'text/csv'})); a.download='if-history.csv'; a.click();
     };
     exportCsvBtn.addEventListener('click', exportToCSV);
@@ -412,7 +423,12 @@
     goalSelect.addEventListener('change', handleGoalChange);
     flexHoursInput.addEventListener('input', e => { 
       localStorage.setItem('flexHours', e.target.value);
-      if(goalSelect.value==='flex' && isFasting) tick(); 
+      if(goalSelect.value==='flex') {
+        goalHours = parseInt(flexHoursInput.value,10);
+        if(isNaN(goalHours) || goalHours < 1) goalHours = 16;
+        renderMarkers(goalHours);
+        if(isFasting) tick();
+      }
     });
 
     const tick = () => {
@@ -441,7 +457,7 @@
           saveHistory(); renderHistory(); renderWeeklyStats(); 
         } 
         fastLoggedToHistory=true; startTime=null; 
-        localStorage.removeItem('fastStart'); 
+        localStorage.removeItem('fastStart'); localStorage.removeItem('fastLogged'); 
         notifFlags = { start: false, middle: false, oneHour: false, complete: false };
         localStorage.setItem('notifFlags', JSON.stringify(notifFlags));
         updateUI(); timerEl.textContent='00:00:00'; progressBar.style.width='0%'; progressBar.classList.remove('complete'); renderMarkers(goalHours); 
@@ -455,15 +471,16 @@
         startTime=Date.now(); goalReached=false; fastLoggedToHistory=false; 
         notifFlags = { start: false, middle: false, oneHour: false, complete: false };
         localStorage.setItem('notifFlags', JSON.stringify(notifFlags));
-        isFasting=true; localStorage.setItem('fastStart', startTime.toString()); updateUI(); 
+        isFasting=true; localStorage.setItem('fastStart', startTime.toString()); localStorage.removeItem('fastLogged'); updateUI(); 
         triggerAlert('🚀 Fast Started', `Tracking ${goalHours}h.`); 
+        notifFlags.start=true; localStorage.setItem('notifFlags', JSON.stringify(notifFlags)); 
         timerId=setInterval(tick, 1000); tick(); 
       }
     };
     toggleBtn.addEventListener('click', toggleFast);
 
     // --- INIT ---
-    checkNewDay(); updateWaterDisplay();
+    checkNewDay(); updateWaterDisplay(); setInterval(checkNewDay, 60000);
     if(localStorage.getItem('waterExpanded') === 'true') { waterContent.classList.add('open'); waterToggle.classList.remove('collapsed'); }
     if(localStorage.getItem('historyExpanded') === 'true') { historyContent.classList.add('open'); historyToggle.classList.remove('collapsed'); }
 
@@ -481,15 +498,18 @@
       isFasting=true; 
       updateUI(); 
       const now=Date.now(), elapsed=now-startTime, goalMs=goalHours*3600000, p=Math.min(100, (elapsed/goalMs)*100);
-      if(elapsed >= goalMs && !notifFlags.complete) {
-         notifFlags.complete = true;
-         localStorage.setItem('notifFlags', JSON.stringify(notifFlags));
+      if(elapsed >= goalMs) {
+         if(!notifFlags.complete) {
+            notifFlags.complete = true;
+            localStorage.setItem('notifFlags', JSON.stringify(notifFlags));
+         }
          statusEl.textContent='🎉 Fast Complete!'; statusEl.className='status complete'; 
          goalReached=true; progressBar.classList.add('complete'); 
          timerEl.textContent=countMode==='up'?formatTime(goalMs):'00:00:00';
-         if(!fastLoggedToHistory) {
+         if(!localStorage.getItem('fastLogged')) {
             historyData.unshift({id:Date.now(), startTime, endTime:startTime+goalMs, targetHours:goalHours, status:'completed', notes:''});
             saveHistory(); renderHistory(); renderWeeklyStats();
+            localStorage.setItem('fastLogged','1');
             fastLoggedToHistory = true;
          }
       } else {
@@ -501,14 +521,6 @@
       updateUI(); 
     }
     renderHistory(); renderWeeklyStats();
-    
-    // PWA Setup
-    const setupPWA = () => {
-      const png = window._appIconPng; if(!png) return;
-      const manifest = { name: "IF Tracker", short_name: "IF", start_url: ".", display: "standalone", background_color: "#f8f9fa", theme_color: "#3b82f6", icons: [{ src: png, sizes: "64x64", type: "image/png" }] };
-      document.querySelector('link[rel="manifest"]').href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], {type:'application/json'}));
-    };
-    setupPWA();
   </script>
 </body>
 </html>
