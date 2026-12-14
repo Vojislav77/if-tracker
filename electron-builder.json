@@ -1,0 +1,26 @@
+{
+  "appId": "com.vojislav77.iftracker",
+  "productName": "IF Tracker",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "dist-electron/**/*",
+    "assets/icon.ico",
+    "assets/icon.png",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "assets/icon.ico"
+  },
+  "portable": {
+    "artifactName": "IF-Tracker-Portable.exe"
+  }
+}
